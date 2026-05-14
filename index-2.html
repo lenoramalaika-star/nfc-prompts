@@ -230,6 +230,18 @@ setInterval(() => {
     if (t !== null) showPrompt(parseInt(t) - 1);
   }
 }, 500);
+ // Poll ESP32 every 1.5 seconds for new token
+setInterval(() => {
+  fetch('http://lenora.local/current')
+    .then(r => r.json())
+    .then(data => {
+      const params = new URLSearchParams(window.location.search);
+      if (data.prompt != 0 && data.prompt != params.get('token')) {
+        window.location.href = window.location.pathname + '?token=' + data.prompt;
+      }
+    })
+    .catch(() => {});
+}, 1500);
 </script>
 </body>
 </html>
