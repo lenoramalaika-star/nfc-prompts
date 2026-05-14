@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, orientation=landscape">
+<title>NFC Prompts</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #FAFAF8;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .screen {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Geometric starburst — right side */
+  .starburst {
+    position: absolute;
+    right: -20px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 220px;
+    height: 220px;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  /* Left content */
+  .content {
+    position: relative;
+    z-index: 2;
+    padding: 0 0 0 8vw;
+    max-width: 65vw;
+  }
+
+  .label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(11px, 1.6vw, 15px);
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    color: #B5295A;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    opacity: 0;
+    transform: translateY(10px);
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .prompt-text {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(22px, 3.8vw, 44px);
+    font-weight: 400;
+    color: #1A1A1A;
+    line-height: 1.3;
+    max-width: 700px;
+    opacity: 0;
+    transform: translateY(14px);
+    animation: fadeUp 0.55s ease 0.1s forwards;
+  }
+
+  /* Token number indicator */
+  .token-num {
+    position: absolute;
+    bottom: 6vh;
+    left: 8vw;
+    font-size: 12px;
+    font-weight: 300;
+    color: #BBBBB0;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    animation: fadeUp 0.5s ease 0.25s forwards;
+  }
+
+  /* Waiting state */
+  .waiting {
+    position: absolute;
+    bottom: 6vh;
+    right: 8vw;
+    font-size: 12px;
+    font-weight: 300;
+    color: #BBBBB0;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #B5295A;
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.1); }
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Transition animation when token changes */
+  .fade-out {
+    animation: fadeOut 0.3s ease forwards !important;
+  }
+
+  @keyframes fadeOut {
+    to { opacity: 0; transform: translateY(-8px); }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <!-- Geometric starburst SVG -->
+  <svg class="starburst" viewBox="-500 -500 1000 1000" fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+    <!-- Perfect 4-pointed star centered at 0,0, tilted 45deg -->
+    <!-- Arms stretch 600 units in each diagonal direction -->
+    <!-- Waist is 14 units wide for a tight pinch -->
+    <!-- Green line BEHIND the star, tilted opposite direction to star (-20deg) -->
+    <line x1="-100" y1="-900" x2="100" y2="900" stroke="#A8C44A" stroke-width="5"/>
+    <g transform="rotate(20)">
+      <path d="
+        M 0 -1100
+        C 5 -5, 5 -5, 1100 0
+        C 5 5, 5 5, 0 1100
+        C -5 5, -5 5, -1600 0
+        C -5 -5, -5 -5, 0 -1100
+        Z
+      " fill="#B5295A"/>
+    </g>
+  </svg>
+
+  <!-- Main content -->
+  <div class="content" id="content">
+    <div class="label" id="label">Prompt</div>
+    <div class="prompt-text" id="promptText">Tap your token to begin.</div>
+  </div>
+
+  <div class="token-num" id="tokenNum"></div>
+
+  <div class="waiting">
+    <div class="pulse-dot"></div>
+    <span>ready</span>
+  </div>
+
+</div>
+
+<script>
+const prompts = [
+  { type: "Prompt", text: "If your body had weather, what would the report be?" },
+  { type: "Prompt", text: "Imagine you're a superhero. What power would you have?" },
+  { type: "Prompt", text: "If you could be any fictional character for a day, who would it be?" },
+  { type: "Prompt", text: "What is something you are looking forward to?" },
+  { type: "Prompt", text: "What is something you think the other person is really good at?" },
+  { type: "Prompt", text: "If you could only eat one food for a week, what would you pick?" },
+  { type: "Activity", text: "Draw a face. Pass the paper around, each drawing one feature until you both have finished faces." },
+  { type: "Activity", text: "Find a color in the room that matches your mood right now. Share what you picked." },
+  { type: "Activity", text: "Face each other and close your eyes. Open them randomly until you catch each other with eyes open." },
+  { type: "Activity", text: "Close your eyes. The other person describes something in the room in as much detail as possible without saying what it is. Try to guess what it is." },
+  { type: "Activity", text: "Without using words, show how your day has been so far. The other person describes what they see." },
+  { type: "Activity", text: "Draw how you are feeling right now using only shapes and colors." },
+];
+
+const labelEl = document.getElementById('label');
+const promptEl = document.getElementById('promptText');
+const tokenNumEl = document.getElementById('tokenNum');
+const contentEl = document.getElementById('content');
+
+function showPrompt(index) {
+  if (index < 0 || index >= prompts.length) return;
+  const p = prompts[index];
+
+  // Fade out
+  labelEl.classList.add('fade-out');
+  promptEl.classList.add('fade-out');
+
+  setTimeout(() => {
+    labelEl.classList.remove('fade-out');
+    promptEl.classList.remove('fade-out');
+
+    labelEl.style.animation = 'none';
+    promptEl.style.animation = 'none';
+    labelEl.offsetHeight; // reflow
+    promptEl.offsetHeight;
+
+    labelEl.textContent = p.type;
+    promptEl.textContent = p.text;
+    tokenNumEl.textContent = `${index + 1} of ${prompts.length}`;
+
+    labelEl.style.animation = 'fadeUp 0.5s ease forwards';
+    promptEl.style.animation = 'fadeUp 0.55s ease 0.1s forwards';
+  }, 300);
+}
+
+// Read token number from URL: ?token=1
+const params = new URLSearchParams(window.location.search);
+const tokenParam = params.get('token');
+if (tokenParam !== null) {
+  const idx = parseInt(tokenParam) - 1;
+  showPrompt(idx);
+}
+
+// Auto-refresh to catch new token redirects
+// (keeps checking URL every 500ms in case ESP32 redirects to new token)
+let lastToken = tokenParam;
+setInterval(() => {
+  const p = new URLSearchParams(window.location.search);
+  const t = p.get('token');
+  if (t !== lastToken) {
+    lastToken = t;
+    if (t !== null) showPrompt(parseInt(t) - 1);
+  }
+}, 500);
+</script>
+</body>
+</html>
